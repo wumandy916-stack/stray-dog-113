@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>台灣遊蕩犬分析</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: "PingFang TC", "Microsoft JhengHei", sans-serif; line-height: 1.6; color: #333; max-width: 900px; margin: 0 auto; padding: 20px; background-color: #f9f9f9; }
+        .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin-bottom: 30px; }
+        h1, h2 { color: #2c3e50; text-align: center; }
+        .author { text-align: center; color: #7f8c8d; font-size: 1.1em; margin-bottom: 20px; }
+        #map { height: 500px; border-radius: 8px; z-index: 1; }
+        .analysis-box { background: #fffde7; border-left: 5px solid #fbc02d; padding: 15px; margin-top: 15px; font-size: 0.95em; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h1>台灣遊蕩犬分析</h1>
+    <div class="author">作者：陳亮瑜</div>
+    
+    <h3>前言</h3>
+    <p>
+        本網頁旨在呈現 113 年各縣市遊蕩犬分布現況，其社會價值在於透過數據視覺化，協助大眾與決策者直觀理解流浪動物問題的嚴峻性，進而優化資源分配與政策推動。本網頁數據嚴謹參考農業部「動物保護資訊網」之調查結果 [1]，人口基數則依據內政部 112 年 12 月之統計資料 [2]。精確的數據追蹤不僅能降低人犬衝突，更是衡量動物福祉進步的重要指標 [1, 2]。
+    </p>
+</div>
+
+<div class="card">
+    <h2>113 年各縣市遊蕩犬估計數分布地圖</h2>
+    <div id="map"></div>
+    <div class="analysis-box">
+        <strong>關鍵數字分析：</strong>
+        113 年全國遊蕩犬總數估計為 141,584 隻 [2]。<strong>臺南市</strong>以 19,990 隻位居全國之冠，<strong>嘉義縣</strong> 16,944 隻次之 [1, 2]。相較之下，<strong>連江縣</strong>僅有 26 隻，為全國數量最少的地區 [2]。地圖熱點明顯集中於中南部地區。
+    </div>
+</div>
+
+<div class="card">
+    <h2>各縣市每百人遊蕩犬數排序圖</h2>
+    <canvas id="ratioChart"></canvas>
+    <div class="analysis-box">
+        <strong>關鍵數字分析：</strong>
+        全國每百人遊蕩犬平均數為 0.605 [2]。其中<strong>臺東縣</strong>比例高達 4.04，居全國首位，其次為<strong>嘉義縣</strong> 3.50 [2]。相對地，<strong>臺北市</strong>比例僅 0.08，為全台最低 [1]。這顯示城鄉發展程度與遊蕩犬密度呈現顯著相關。
+    </div>
+</div>
+
+<script>
+    // 彙整來源數據 [1, 2]
+    const rawData = [
+        { name: "新北市", count: 9982, ratio: 0.25, lat: 24.91, lng: 121.67 },
+        { name: "臺北市", count: 1908, ratio: 0.08, lat: 25.03, lng: 121.56 },
+        { name: "臺中市", count: 8542, ratio: 0.30, lat: 24.23, lng: 120.94 },
+        { name: "臺南市", count: 19990, ratio: 1.07, lat: 23.14, lng: 120.24 },
+        { name: "高雄市", count: 10200, ratio: 0.37, lat: 22.61, lng: 120.31 },
+        { name: "桃園市", count: 7893, ratio: 0.34, lat: 24.86, lng: 121.21 },
+        { name: "宜蘭縣", count: 1630, ratio: 0.36, lat: 24.60, lng: 121.63 },
+        { name: "新竹縣", count: 2396, ratio: 0.41, lat: 24.70, lng: 121.12 },
+        { name: "苗栗縣", count: 7403, ratio: 1.38, lat: 24.53, lng: 120.90 },
+        { name: "彰化縣", count: 9313, ratio: 0.75, lat: 23.95, lng: 120.48 },
+        { name: "南投縣", count: 9644, ratio: 2.02, lat: 23.83, lng: 120.98 },
+        { name: "雲林縣", count: 4934, ratio: 0.75, lat: 23.70, lng: 120.38 },
+        { name: "嘉義縣", count: 16944, ratio: 3.50, lat: 23.45, lng: 120.55 },
+        { name: "屏東縣", count: 10024, ratio: 1.26, lat: 22.54, lng: 120.62 },
+        { name: "臺東縣", count: 8551, ratio: 4.04, lat: 22.75, lng: 121.14 },
+        { name: "花蓮縣", count: 6983, ratio: 2.20, lat: 23.75, lng: 121.35 },
+        { name: "澎湖縣", count: 520, ratio: 0.48, lat: 23.57, lng: 119.61 },
+        { name: "基隆市", count: 3112, ratio: 0.86, lat: 25.10, lng: 121.70 },
+        { name: "新竹市", count: 516, ratio: 0.11, lat: 24.80, lng: 120.93 },
+        { name: "嘉義市", count: 906, ratio: 0.34, lat: 23.47, lng: 120.44 },
+        { name: "金門縣", count: 167, ratio: 0.12, lat: 24.45, lng: 118.37 },
+        { name: "連江縣", count: 26, ratio: 0.19, lat: 26.15, lng: 119.93 }
+    ];
+
+    function getColor(d) {
+        return d > 15000 ? '#b71c1c' : d > 8000 ? '#e65100' : d > 3000 ? '#fbc02d' : '#81c784';
+    }
+
+    // 地圖初始化
+    const map = L.map('map').setView([23.7, 121.0], 7);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+    rawData.forEach(city => {
+        const circle = L.circleMarker([city.lat, city.lng], {
+            radius: Math.sqrt(city.count) * 0.5,
+            fillColor: getColor(city.count),
+            color: "#fff",
+            weight: 1,
+            fillOpacity: 0.8
+        }).addTo(map);
+        circle.bindPopup(`<b>${city.name}</b><br>估計數：${city.count.toLocaleString()}<br>每百人比例：${city.ratio}`);
+    });
+
+    // 橫條圖初始化 (排序)
+    const sortedData = [...rawData].sort((a, b) => b.ratio - a.ratio);
+    new Chart(document.getElementById('ratioChart'), {
+        type: 'bar',
+        data: {
+            labels: sortedData.map(d => d.name),
+            datasets: [{
+                label: '每百人遊蕩犬數',
+                data: sortedData.map(d => d.ratio),
+                backgroundColor: sortedData.map(d => getColor(d.count))
+            }]
+        },
+        options: {
+            indexAxis: 'y',
+            plugins: { legend: { display: false } },
+            onClick: (e, el) => {
+                if (el.length > 0) {
+                    const i = el.index;
+                    alert(`${sortedData[i].name}：估計數 ${sortedData[i].count} 隻`);
+                }
+            }
+        }
+    });
+</script>
+
+</body>
+</html>
